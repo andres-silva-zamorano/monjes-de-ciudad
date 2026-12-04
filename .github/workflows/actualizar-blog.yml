@@ -1,0 +1,76 @@
+name: Actualizar blog
+
+on:
+  schedule:
+    - cron: "0 12 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  actualizar:
+    runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.cambios.outputs.changed }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Leer Substack
+        run: python scripts/actualizar_blog.py
+
+      - name: Guardar si hay posts nuevos
+        id: cambios
+        run: |
+          git add bitacora/index.html
+          if git diff --cached --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Actualiza el blog con los posts de Substack."
+            git push
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Preparar el sitio
+        if: steps.cambios.outputs.changed == 'true'
+        run: |
+          mkdir -p site
+          cp index.html site/index.html
+          cp sitemap.xml site/sitemap.xml
+          cp CNAME site/CNAME
+          cp -a images site/images
+          cp images/favicon.ico site/favicon.ico
+          cp -a practica site/practica
+          cp -a biblioteca site/biblioteca
+          cp -a bitacora site/bitacora
+          cp -a recursos site/recursos
+          cp -a cruz-de-buda site/cruz-de-buda
+          cp -a seminarios site/seminarios
+          cp -a sobre-nosotros site/sobre-nosotros
+
+      - name: Subir artefacto
+        if: steps.cambios.outputs.changed == 'true'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  publicar:
+    needs: actualizar
+    if: needs.actualizar.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Desplegar en GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
