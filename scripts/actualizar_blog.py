@@ -130,7 +130,13 @@ def ficha(item):
 
 
 def leer_feed():
-    pedido = urllib.request.Request(FEED, headers={"User-Agent": "MonjesDeCiudad"})
+    pedido = urllib.request.Request(
+        FEED,
+        headers={
+            "User-Agent": "Mozilla/5.0 (compatible; MonjesDeCiudad/1.0; +https://monjesdeciudad.org/)",
+            "Accept": "application/rss+xml, application/xml, text/xml;q=0.9, */*;q=0.8",
+        },
+    )
     with urllib.request.urlopen(pedido, timeout=30) as respuesta:
         raiz = ET.fromstring(respuesta.read())
     canal = raiz.find("channel")
